@@ -176,6 +176,7 @@ impl<T: 'static> Signal<T> {
     /// Map and filter with an `Option` (the legacy `filter_map`): tick the
     /// returned `Some`, drop `None`. Delegates to the fluent
     /// [`map_filter`](StreamOps::map_filter).
+    #[must_use = "a dropped stream stays wired and cycles every tick, producing an unread value"]
     pub fn filter_map<B, F>(&self, f: F) -> Signal<B>
     where
         B: Clone + Default + 'static,
@@ -189,6 +190,7 @@ impl<T: 'static> Signal<T> {
 
     /// Emit the result of `f()` on each tick, ignoring the value (the legacy
     /// `produce`). Sugar over [`map`](StreamOps::map).
+    #[must_use = "a dropped stream stays wired and cycles every tick, producing an unread value"]
     pub fn produce<B, F>(&self, f: F) -> Signal<B>
     where
         B: Clone + Default + 'static,
@@ -198,6 +200,7 @@ impl<T: 'static> Signal<T> {
     }
 
     /// Pair each value with the current engine time: `(time, value)`.
+    #[must_use = "a dropped stream stays wired and cycles every tick, producing an unread value"]
     pub fn with_time(&self) -> Signal<(NanoTime, T)>
     where
         T: Clone,
@@ -249,6 +252,7 @@ impl<T: Clone + Default + 'static> Signal<T> {
     /// Fold values into an accumulator seeded from `T::default()`, applying
     /// `f(acc, value)` (the legacy `reduce`). Delegates to the fluent
     /// [`fold`](StreamOps::fold).
+    #[must_use = "a dropped stream stays wired and cycles every tick, producing an unread value"]
     pub fn reduce<F>(&self, f: F) -> Signal<T>
     where
         F: Fn(&T, &T) -> T + 'static,
@@ -277,6 +281,7 @@ impl<T: Clone + Default + PartialEq + 'static> Signal<T> {
     /// `delay_with_reset`): when `trigger` ticks, the output snaps to the
     /// current value and any pending (delayed) values are dropped. `trigger`
     /// is read for its tick only, so its value type is irrelevant.
+    #[must_use = "a dropped stream stays wired and cycles every tick, producing an unread value"]
     pub fn delay_with_reset<U: 'static>(&self, delay: Duration, trigger: &Signal<U>) -> Signal<T> {
         self.wrap(self.stream.delay_with_reset(delay, &trigger.stream))
     }
@@ -289,6 +294,7 @@ where
 {
     /// Decompose a signal of pairs into its two component signals (the legacy
     /// `split`). Both branches tick whenever the source does.
+    #[must_use = "a dropped stream stays wired and cycles every tick, producing an unread value"]
     pub fn split(&self) -> (Signal<A>, Signal<B>) {
         let (a, b) = self.stream.split();
         (self.wrap(a), self.wrap(b))
@@ -299,6 +305,7 @@ impl<T: Clone + Default + 'static> Signal<Option<T>> {
     /// Drop `None` values, yielding a `Signal<T>` of just the `Some` payloads
     /// (the legacy `filter_none`). Delegates to the fluent
     /// [`filter_none`](crate::Stream::filter_none).
+    #[must_use = "a dropped stream stays wired and cycles every tick, producing an unread value"]
     pub fn filter_none(&self) -> Signal<T> {
         self.wrap(self.stream.filter_none())
     }
@@ -306,6 +313,7 @@ impl<T: Clone + Default + 'static> Signal<Option<T>> {
 
 impl Signal<()> {
     /// Running count of ticks: 1, 2, 3, ...
+    #[must_use = "a dropped stream stays wired and cycles every tick, producing an unread value"]
     pub fn count(&self) -> Signal<u64> {
         self.wrap(self.stream.count())
     }

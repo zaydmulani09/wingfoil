@@ -99,6 +99,7 @@ shape decides what you *write in the op*, not how much wiring you hand-code:
 | **Source** (no input) | `()` | `#[op(build = name)]` + `start` that `schedule`s | `name(cfg)` | `Ticker`, `Const` |
 | **Signature ≠ shape** | any | `#[op(build = name, no_builder)]` + hand `Builder` method | — | `WithTime` |
 | **Phantom type parameter** (a stage, a unit, a marker) | any | `#[op(build = name, explicit = S)]` | `.name::<S>()` — the type crosses as a `PhantomData` argument | `Stamp`, `StampPrecise` |
+| **Side-effect sink** (the point is the effect, not the handle) | any | `#[op(build = name, fluent, sink)]` | same — the flag only drops the generated `#[must_use]` (step 4c) | `Print`, `ForEach`, `Inspect`, `Timed`, `Finally` |
 | **Variadic** (any number of same-type edges) | `&'a [(&'a T, bool)]` | no attribute — hand `Builder` method *and* hand forwarders | `name(&[Handle<T>])` | `MergeN` |
 
 **Declare a tick flag only on edges whose `cycle` actually reads it.** Every
@@ -449,6 +450,41 @@ method — **not** through the fluent method. A hand-written trait declaration
 may legitimately be stricter than the op needs (`StreamOps::accumulate`
 requires `T: Default` where the op, whose `Out` is `Vec<T>`, does not), and
 going through it would import that bound into a signature nobody wrote.
+
+## 4c. `#[must_use]` — on by default, off for sinks
+
+Dropping a combinator's result is **not** a no-op here: `Stream::wire` has
+already registered the node with the shared `Builder`, nothing prunes
+unreachable nodes, so a discarded stream stays wired and cycles every tick for
+the whole run producing a value nobody reads (#830). Transforms and sources
+therefore carry, verbatim:
+
+```rust
+#[must_use = "a dropped stream stays wired and cycles every tick, producing an unread value"]
+```
+
+Where it goes depends on who writes the method, and there is one trap:
+
+- **Fluent trait method → on the hand-written *declaration*.** Never inside the
+  `__wf_fluent_*` expansion. That lands in a trait `impl`, where `#[must_use]`
+  is inert (rustc resolves a method call to the *trait's* item) and rustc warns
+  `unused_attributes` — a future hard error — for good measure.
+- **`Signal` method → generated for you**, because those are inherent. Nothing
+  to write.
+- **Sinks get neither.** `#[op(build = name, fluent, sink)]` suppresses the
+  generated one, and you leave it off the fluent declaration. `for_each` /
+  `for_each_mut` / `print` / `logged` / `inspect` / `timed` / `finally` — and
+  `StreamOps::feedback`, which sends to its sink whether or not the
+  pass-through is kept — are called as bare statements throughout this tree
+  (`examples/adapters/fix/main.rs`), and their side effect happens regardless
+  of the handle. A false positive here teaches users to ignore the warning, so
+  **when a new op is genuinely ambiguous — the handle is useful *and* the node
+  earns its keep unread — leave the attribute off.**
+
+Pin any addition in `tests/trybuild/must_use_combinators.rs`: it `#![deny]`s
+`unused_must_use` so a warning becomes compiler output trybuild can compare,
+and it exercises the sinks under the same `deny` so a mis-scoped attribute
+breaks the fixture. Regenerate with `TRYBUILD=overwrite`.
 
 ## 5. `nitro!` / compiled coverage
 

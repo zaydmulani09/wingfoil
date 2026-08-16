@@ -543,7 +543,7 @@ impl<T: Clone + 'static> Op for Throttle<T> {
 /// infallible `Fn` (contrast [`Sink`], the fallible outbound edge).
 pub struct Inspect<A, F>(PhantomData<(A, F)>);
 
-#[op(build = inspect, fluent)]
+#[op(build = inspect, fluent, sink)]
 impl<A, F> Op for Inspect<A, F>
 where
     A: Clone + 'static,
@@ -576,7 +576,7 @@ where
 /// same plain single-input shape as `map` / `limit`.
 pub struct Print<T>(PhantomData<T>);
 
-#[op(build = print, fluent)]
+#[op(build = print, fluent, sink)]
 impl<T: Clone + Debug + 'static> Op for Print<T> {
     type Cfg = ();
     type State = ();
@@ -660,7 +660,7 @@ impl<T> Default for TimedState<T> {
 /// the wall-vs-engine speedup rather than branching on historical/realtime.
 pub struct Timed<T>(PhantomData<T>);
 
-#[op(build = timed, fluent)]
+#[op(build = timed, fluent, sink)]
 impl<T: Clone + 'static> Op for Timed<T> {
     type Cfg = ();
     type State = TimedState<T>;
@@ -3091,7 +3091,7 @@ where
 /// `Result` so an IO write failure aborts the run with context.
 pub struct Sink<A, F>(PhantomData<(A, F)>);
 
-#[op(build = for_each, fluent)]
+#[op(build = for_each, fluent, sink)]
 impl<A, F> Op for Sink<A, F>
 where
     A: 'static,
@@ -3116,7 +3116,7 @@ where
 /// source's last value. Emits nothing during the run.
 pub struct Finally<A, F>(PhantomData<(A, F)>);
 
-#[op(build = finally, fluent)]
+#[op(build = finally, fluent, sink)]
 impl<A, F> Op for Finally<A, F>
 where
     A: Clone + Default + 'static,
